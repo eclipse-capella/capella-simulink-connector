@@ -283,6 +283,9 @@
 									<get src="https://download.eclipse.org/releases/2021-03/202103171000/plugins/org.eclipse.emf.common_2.22.0.v20210114-1734.jar" dest="${project.build.directory}/../../../matlab/toolbox/java_lib"/>
 									<get src="https://download.eclipse.org/releases/2021-03/202103171000/plugins/org.eclipse.emf.ecore_2.23.0.v20200630-0516.jar" dest="${project.build.directory}/../../../matlab/toolbox/java_lib"/>
 									<get src="https://download.eclipse.org/releases/2021-03/202103171000/plugins/org.eclipse.emf.ecore.xmi_2.16.0.v20190528-0725.jar" dest="${project.build.directory}/../../../matlab/toolbox/java_lib"/>
+									<copy todir="${project.build.directory}/../../../matlab/toolbox/html">
+										<fileset dir="${project.build.directory}/../../../sources/plugins/org.eclipse.capella.simulink.doc/html" />
+									</copy>
 								</target>
 							</configuration>
 						</execution>
