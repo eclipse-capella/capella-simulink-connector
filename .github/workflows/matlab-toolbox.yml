@@ -1,0 +1,58 @@
+name: Build MATLAB toolbox
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  toolbox:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Set up Maven 3.9.6
+        run: |
+          curl --fail --location --retry 3 https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.6/apache-maven-3.9.6-bin.tar.gz --output "$RUNNER_TEMP/maven.tar.gz"
+          echo "706f01b20dec0305a822ab614d51f32b07ee11d0218175e55450242e49d2156386483b506b3a4e8a03ac8611bae96395fd5eec15f50d3013d5deed6d1ee18224  $RUNNER_TEMP/maven.tar.gz" | sha512sum --check
+          tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-3.9.6/bin" >> "$GITHUB_PATH"
+      - name: Build Eclipse plug-ins
+        run: |
+          mvn --version
+          mvn -B clean verify -f releng/org.eclipse.capella.simulink.target/pom.xml
+          mvn -B -Pmatlab-toolbox -DskipTests=true -Djacoco.skip=true -DjavaDocPhase=none clean package -f pom.xml
+      - name: Prepare toolbox files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p matlab/toolbox/release
+          test -f matlab/toolbox/html/GettingStarted.html
+          test "$(find matlab/toolbox/java_lib -maxdepth 1 -name '*.jar' | wc -l)" -eq 5
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2021a
+          products: Simulink
+      - name: Build toolbox
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath(fullfile(pwd,'matlab','toolbox','lib'),fullfile(pwd,'matlab','toolbox','logo'),fullfile(pwd,'matlab','toolbox','templates')); matlab.addons.toolbox.packageToolbox(fullfile(pwd,'matlab','toolbox','ToolboxPackaging.prj'),fullfile(pwd,'matlab','toolbox','release','Capella-Simulink-Connector.mltbx'))
+      - name: Verify package contents
+        run: python3 .github/scripts/verify_matlab_package.py
+      - name: Install toolbox and test Java and import
+        uses: matlab-actions/run-command@v3
+        with:
+          command: matlab.addons.toolbox.installToolbox(fullfile(pwd,'matlab','toolbox','release','Capella-Simulink-Connector.mltbx')); run(fullfile(pwd,'.github','scripts','test_installed_connector.m')); addpath(fullfile(pwd,'.github','scripts')); test_connector_import(fullfile(pwd,'sources','plugins','org.eclipse.capella.simulink.transformation','examples','pivot','MyProject21.mlcore'))
+      - name: Upload toolbox
+        uses: actions/upload-artifact@v4
+        with:
+          name: Capella-Simulink-Connector-R2021a
+          path: matlab/toolbox/release/*.mltbx
+          if-no-files-found: error
+          retention-days: 14
